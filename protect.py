@@ -173,7 +173,7 @@ def _vae_loss(x_adv, vae, target_latent):
     # torch.autocast keeps the VAE in fp16 on CUDA while gradients stay
     # in fp32, avoiding the precision collapse of a manual fp16 cast.
     device_type = x_adv.device.type
-    with torch.autocast(device_type, enabled=(device_type == "cuda")):
+    with torch.autocast(device_type, enabled=(device_type == "cuda"), dtype=torch.float16):  # P100 needs float16 not bfloat16
         latent = vae.encode(_to_vae_range(x_adv)).latent_dist.mean
     return (latent.float() - target_latent).norm()
 
@@ -186,7 +186,7 @@ def _clip_loss(x_adv, clip_model, orig_emb):
     """
     device_type = x_adv.device.type
     x_in = _to_clip_input(x_adv)
-    with torch.autocast(device_type, enabled=(device_type == "cuda")):
+    with torch.autocast(device_type, enabled=(device_type == "cuda"), dtype=torch.float16):  # P100 needs float16 not bfloat16
         emb = clip_model.get_image_features(pixel_values=x_in)
     emb = emb.float()
     emb = emb / emb.norm(dim=-1, keepdim=True)
@@ -199,7 +199,7 @@ def _attack_vae(x_orig, vae, epsilon, step_size, num_steps):
     device_type = x_orig.device.type
     with torch.no_grad():
         grey = torch.full_like(x_orig, 0.5)
-        with torch.autocast(device_type, enabled=(device_type == "cuda")):
+        with torch.autocast(device_type, enabled=(device_type == "cuda"), dtype=torch.float16):  # P100 needs float16 not bfloat16
             target = vae.encode(_to_vae_range(grey)).latent_dist.mean
         target = target.float().detach()
     return _pgd(x_orig, lambda x: _vae_loss(x, vae, target),
@@ -210,7 +210,7 @@ def _attack_clip(x_orig, clip_model, epsilon, step_size, num_steps):
     device_type = x_orig.device.type
     with torch.no_grad():
         x_in = _to_clip_input(x_orig)
-        with torch.autocast(device_type, enabled=(device_type == "cuda")):
+        with torch.autocast(device_type, enabled=(device_type == "cuda"), dtype=torch.float16):  # P100 needs float16 not bfloat16
             orig_emb = clip_model.get_image_features(pixel_values=x_in)
         orig_emb = orig_emb.float()
         orig_emb = (orig_emb / orig_emb.norm(dim=-1, keepdim=True)).detach()
@@ -223,7 +223,7 @@ def _attack_both(x_orig, vae, clip_model, epsilon, step_size, num_steps):
     device_type = x_orig.device.type
     with torch.no_grad():
         grey = torch.full_like(x_orig, 0.5)
-        with torch.autocast(device_type, enabled=(device_type == "cuda")):
+        with torch.autocast(device_type, enabled=(device_type == "cuda"), dtype=torch.float16):  # P100 needs float16 not bfloat16
             target_latent = vae.encode(_to_vae_range(grey)).latent_dist.mean
             orig_emb = clip_model.get_image_features(
                 pixel_values=_to_clip_input(x_orig)
