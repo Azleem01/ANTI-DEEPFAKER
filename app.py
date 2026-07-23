@@ -227,18 +227,16 @@ def on_verify(image: Image.Image, method: str, strength: str):
 # ── UI layout ──────────────────────────────────────────────────────────────
 
 def build_ui():
-    theme = gr.themes.Soft(
-        primary_hue=gr.themes.colors.teal,
-        secondary_hue=gr.themes.colors.indigo,
-        neutral_hue=gr.themes.colors.slate,
-    )
     gpu_label = (
         f"✅ GPU detected: {torch.cuda.get_device_name(0)} — live protection enabled."
         if HAS_GPU
         else "🟡 No GPU — preview mode (shows the bundled demo sample)."
     )
 
-    with gr.Blocks(title="AntiDeepfaker", theme=theme, css=CUSTOM_CSS) as demo:
+    # CSS injected as a <style> block so it applies whether the app is launched
+    # standalone or mounted under FastAPI (Gradio 6 ignores the Blocks css= arg).
+    with gr.Blocks(title="AntiDeepfaker") as demo:
+        gr.HTML(f"<style>{CUSTOM_CSS}</style>")
         gr.Markdown("# 🛡️ AntiDeepfaker", elem_id="ad-title")
         gr.Markdown(
             "Add imperceptible adversarial noise so **open-source Stable Diffusion "
