@@ -32,6 +32,10 @@ results/
 !assets/*.png
 !assets/*.jpg
 
+# Landing-page assets (demo before/after images are meant to be committed)
+!web/assets/**
+!web/assets/demo/*.png
+
 # Temp files
 *.tmp
 *.bak

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AntiDeepfaker — Shield your photos from open-source AI editors</title>
+  <meta name="description" content="Add invisible adversarial noise to your photos so open-source Stable Diffusion 1.5-class image editors produce garbled output. PhotoGuard + Glaze, packaged." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235eead4' d='M12 2l8 3v6c0 5-3.4 8.7-8 11-4.6-2.3-8-6-8-11V5l8-3z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><path fill="url(#g)" d="M12 2l8 3v6c0 5-3.4 8.7-8 11-4.6-2.3-8-6-8-11V5l8-3z"/><path fill="#0a0b10" d="M10.6 14.1l-2-2-1.2 1.2 3.2 3.2 5.6-5.6-1.2-1.2z"/></svg>
+        <span>Anti<b>Deepfaker</b></span>
+      </a>
+      <div class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#proof">Proof</a>
+        <a href="#limits">Limitations</a>
+        <a href="#app">Protect an image</a>
+        <a href="https://github.com/Azleem01/ANTI-DEEPFAKER" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero" id="top">
+    <div class="wrap">
+      <div class="eyebrow">Adversarial photo protection · PhotoGuard + Glaze</div>
+      <h1>Make your photos <span class="grad">unusable</span> to open-source AI editors.</h1>
+      <p class="lede">
+        AntiDeepfaker adds noise you can't see — but a Stable Diffusion 1.5-class editor can't ignore.
+        Try to face-swap, restyle, or manipulate a protected image and the model spits out garbled mush
+        instead of a convincing edit.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#app">Protect an image →</a>
+        <a class="btn btn-ghost" href="#proof">See the proof</a>
+      </div>
+      <div class="badges">
+        <div class="badge good"><span class="dot"></span> Effective vs <small>&nbsp;Stable Diffusion 1.5-class open-source editors</small></div>
+        <div class="badge bad"><span class="dot"></span> Not effective vs <small>&nbsp;SDXL · FLUX · Midjourney · commercial APIs</small></div>
+      </div>
+      <p class="disclaimer">
+        This is an honest, best-effort tool built on published research. It raises the cost of casual
+        AI manipulation with small open-source models — it is <b>not</b> a guarantee, and a determined
+        adversary with large or commercial models can still edit your image. See
+        <a href="#limits">Limitations</a>.
+      </p>
+    </div>
+  </header>
+
+  <!-- PROOF -->
+  <section id="proof">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Real results, not a mockup</div>
+        <h2>What the protection actually does</h2>
+        <p>
+          Drag the sliders. On the left, the protected image is indistinguishable from the original.
+          On the right, we ran the <em>same</em> Stable Diffusion img2img edit on both — the protected
+          version collapses into noise.
+        </p>
+      </div>
+
+      <div class="notice" id="demoNotice">
+        <div>⚠️</div>
+        <div><b>Demo assets not generated yet.</b> These panels are labelled <b>PLACEHOLDER</b>. Run the
+        <code>make_demo_assets.py</code> script (or the Kaggle notebook cell) on a GPU once to drop in
+        the real before/after images and metrics. Nothing here is faked — it just isn't filled in yet.</div>
+      </div>
+
+      <div class="proof-grid">
+        <div class="compare-card">
+          <h3>Invisible to humans</h3>
+          <p class="sub">Original vs protected — SSIM &gt; 0.95, no visible watermark.</p>
+          <div class="compare" data-compare
+               data-before="assets/demo/original.png" data-after="assets/demo/protected.png"
+               data-label-a="Original" data-label-b="Protected"></div>
+        </div>
+        <div class="compare-card">
+          <h3>Poison to the AI editor</h3>
+          <p class="sub">SD 1.5 img2img output — from the original vs from the protected image.</p>
+          <div class="compare" data-compare
+               data-before="assets/demo/sd_edit_original.png" data-after="assets/demo/sd_edit_protected.png"
+               data-label-a="Edit of original" data-label-b="Edit of protected"></div>
+        </div>
+      </div>
+
+      <div class="metrics" id="metrics">
+        <div class="metric pass"><div class="k">Imperceptibility (SSIM)</div><div class="v" data-m="ssim_imperceptibility">—</div></div>
+        <div class="metric strong"><div class="k">Protection score</div><div class="v" data-m="protection_score">—</div></div>
+        <div class="metric"><div class="k">Max perturbation</div><div class="v" data-m="max_perturbation_255">—<small>/255</small></div></div>
+        <div class="metric"><div class="k">Mean perturbation</div><div class="v" data-m="mean_perturbation_255">—<small>/255</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Under the hood</div>
+        <h2>Two attacks on the models' eyes</h2>
+        <p>Both work by bounded Projected Gradient Descent (PGD) in pixel space — pixel changes stay inside a tiny L∞ budget (8–32 / 255) so the image still looks the same to you.</p>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="ico"><svg fill="none" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/></svg></div>
+          <h3>VAE latent attack</h3>
+          <p>Pushes the image's Stable Diffusion VAE latent toward a flat grey target, so the diffusion model reconstructs from a corrupted encoding. <em>(PhotoGuard-style, default.)</em></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg fill="none" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/></svg></div>
+          <h3>CLIP embedding attack</h3>
+          <p>Shifts the CLIP image embedding away from its true meaning, so text-guided editing misreads what's in the photo. <em>(Glaze-style.)</em></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg fill="none" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 8.7-8 11-4.6-2.3-8-6-8-11V5l8-3z"/></svg></div>
+          <h3>Bounded &amp; imperceptible</h3>
+          <p>An L∞ epsilon ball caps every pixel change. Strength presets trade a slightly larger budget for stronger protection, always staying visually clean.</p>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step"><div class="n">STEP 1</div><h4>Upload</h4><p>Drop in a photo before you share it online.</p></div>
+        <div class="step"><div class="n">STEP 2</div><h4>Pick strength</h4><p>Low, medium, or high — medium is the daily-use default.</p></div>
+        <div class="step"><div class="n">STEP 3</div><h4>Protect</h4><p>PGD runs on a GPU (Kaggle free tier works) in a few minutes.</p></div>
+        <div class="step"><div class="n">STEP 4</div><h4>Share the shielded PNG</h4><p>Looks identical; resists small-model editing.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIMITATIONS -->
+  <section id="limits">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">No overclaiming</div>
+        <h2>What it does — and honestly doesn't</h2>
+        <p>Adversarial protection of this class transfers poorly to large and commercial models, and can be stripped by an adversary who purifies the image first. Here's the real boundary.</p>
+      </div>
+      <div class="limit-grid">
+        <div class="limit works">
+          <h3>✓ Designed to disrupt</h3>
+          <ul>
+            <li>Stable Diffusion 1.5 img2img editing</li>
+            <li>Small open-source SD 1.5-derived editors and forks</li>
+            <li>Casual face-swap / restyle attempts with those models</li>
+            <li>Survives light JPEG re-encoding (≈ quality 80)</li>
+          </ul>
+        </div>
+        <div class="limit nope">
+          <h3>✕ Will not stop</h3>
+          <ul>
+            <li>SDXL, FLUX, and other larger diffusion models</li>
+            <li>Midjourney and commercial / hosted image APIs</li>
+            <li>Vision-language models (GPT-4V, Gemini) reading the image</li>
+            <li>An adversary who runs adversarial purification / denoising first</li>
+            <li>Heavy compression below ≈ quality 50, or big downscaling</li>
+          </ul>
+        </div>
+      </div>
+      <p class="disclaimer">
+        Bottom line: treat this as friction against low-effort misuse with small open models, not as
+        an unbreakable shield. If your threat model includes well-resourced adversaries, do not rely
+        on it alone.
+      </p>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <section id="app">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Try it</div>
+        <h2>Protect an image</h2>
+        <p>The tool below runs the real protection pipeline when a GPU is available. With no GPU it runs in preview mode and shows the bundled demo.</p>
+      </div>
+      <div class="frame-wrap">
+        <iframe src="/app" title="AntiDeepfaker protection app" loading="lazy"></iframe>
+      </div>
+      <p class="app-fallback">App not loading in the frame? <a href="/app" target="_blank" rel="noopener">Open it in a new tab →</a></p>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="wrap">
+      <div>
+        <a class="brand" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5eead4" d="M12 2l8 3v6c0 5-3.4 8.7-8 11-4.6-2.3-8-6-8-11V5l8-3z"/></svg><span>Anti<b>Deepfaker</b></span></a>
+        <p class="credits">
+          Built on <a href="https://arxiv.org/abs/2302.06588" target="_blank" rel="noopener">PhotoGuard (Salman et al., 2023)</a>
+          and <a href="https://arxiv.org/abs/2302.04222" target="_blank" rel="noopener">Glaze (Shan et al., 2023)</a>.
+          Best-effort, open-source, no guarantees.
+        </p>
+      </div>
+      <p><a href="https://github.com/Azleem01/ANTI-DEEPFAKER" target="_blank" rel="noopener">Source on GitHub →</a></p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

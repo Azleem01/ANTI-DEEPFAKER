@@ -1,0 +1,20 @@
+# AntiDeepfaker dependencies
+#
+# Protection pipeline (GPU recommended — CUDA build of torch for real use):
+torch>=2.0
+torchvision
+diffusers==0.30.3
+transformers>=4.35.0
+accelerate>=0.24.0
+
+# Metrics / imaging:
+scikit-image
+lpips
+numpy
+Pillow
+tqdm
+
+# UI + web host:
+gradio>=4.0
+fastapi
+uvicorn[standard]

@@ -1,14 +1,26 @@
-# Anti-Deepfake Image Protector
+# 🛡️ AntiDeepfaker
 
-Protect your photos from AI manipulation before you share them online.
+**Add invisible noise to your photos so *open-source Stable Diffusion 1.5-class* image editors can't realistically manipulate them.**
+
+> ### ⚠️ Read this first — honest scope
+> This is a **best-effort** tool built on published research. It is **effective against small, open-source Stable Diffusion 1.5-class editors** — and it is **not** a magic shield.
+>
+> | ✅ Designed to disrupt | ❌ Will **not** stop |
+> |---|---|
+> | Stable Diffusion 1.5 img2img editing | SDXL, FLUX, and larger diffusion models |
+> | Small SD 1.5-derived open-source forks | Midjourney & commercial / hosted image APIs |
+> | Casual face-swap / restyle with those models | Vision-language models (GPT-4V, Gemini) |
+> | Survives light JPEG re-encoding (~q80) | Adversaries who run adversarial *purification* first |
+>
+> Treat it as **friction against low-effort misuse with small open models**, not a guarantee. If your threat model includes well-resourced adversaries, do not rely on it alone.
 
 ---
 
 ## 1. What This Tool Does
 
-This tool adds an invisible shield to your image. The change is imperceptible to the human eye (SSIM > 0.95), but it derails AI image editors like Stable Diffusion. When someone tries to use the protected image as a starting point for AI-generated content — face swaps, nudification, style transfers — the output looks garbled or unrealistic instead of the intended result.
+This tool adds near-invisible adversarial noise to your image. The change is imperceptible to the human eye (SSIM > 0.95), but it derails **small open-source Stable Diffusion 1.5-class** image editors. When someone loads a protected image into such an editor to face-swap, restyle, or otherwise manipulate it, the output comes out garbled instead of realistic.
 
-It does **not** add a visible watermark. It does **not** degrade image quality in any way you can see. The protection lives in subtle pixel-level noise that only affects AI models.
+It does **not** add a visible watermark and does **not** degrade image quality in any way you can see. The protection lives in subtle pixel-level noise that only affects those models. It does **not** protect against large or commercial models (see the scope table above).
 
 ---
 
@@ -29,10 +41,9 @@ The perturbation is bounded by an L-inf epsilon ball so pixel changes stay withi
 Requires Python 3.9+ and a CUDA GPU (8 GB VRAM minimum for `vae`, 12 GB for `both`).
 
 ```bash
-git clone <this-repo>
-cd antideepfake
-pip install diffusers==0.30.3 transformers>=4.35.0 accelerate>=0.24.0 \
-            gradio lpips scikit-image tqdm torch torchvision
+git clone https://github.com/Azleem01/ANTI-DEEPFAKER.git
+cd ANTI-DEEPFAKER
+pip install -r requirements.txt
 ```
 
 Models download automatically from HuggingFace on first run:
@@ -42,21 +53,46 @@ Models download automatically from HuggingFace on first run:
 
 ---
 
-## 4. Running Locally (app.py)
+## 4. Running Locally
+
+### Full site — landing page + app (recommended)
 
 ```bash
-python app.py
+python server.py
 ```
 
-Then open `http://localhost:7860` in your browser.
+Open `http://localhost:7860/`. This serves the branded landing page (with the
+before/after **proof demo**) and embeds the protection app at `/app`, all on one origin.
+
+### App only
+
+```bash
+python app.py        # → http://localhost:7860 (Gradio app only)
+```
+
+Then:
 
 - Upload your image with the file picker
-- Choose a **Protection method** (VAE recommended)
-- Choose a **Protection strength** (Medium recommended for daily use)
-- Click **Protect Image**
-- Download the protected PNG
+- Choose a **Protection method** (VAE recommended) and **strength** (Medium for daily use)
+- Click **Protect Image**, then download the protected PNG
+- On a GPU, click **Verify protection on my image** to run a real SD edit on your original vs. protected image and see the difference
 
-**No GPU?** The UI loads and shows a redirect message. Protection itself runs on Kaggle (see below) — the local app is purely for convenience when you have a GPU.
+**No GPU?** The app runs in **preview mode**: it stays fully interactive and shows the bundled
+**real demo sample** (once generated — see §5.1) instead of protecting your upload. Real
+protection needs a CUDA GPU; the free Kaggle T4 tier works.
+
+### Generating the real demo assets (one GPU step)
+
+The landing page's before/after proof uses **real** outputs of this tool. Until you generate
+them, the page shows clearly-labelled `PLACEHOLDER` panels. To fill them in:
+
+```bash
+python make_demo_assets.py path/to/sample.jpg --method vae --strength medium
+```
+
+This writes real images + `metrics.json` to `web/assets/demo/`. No GPU locally? Run the
+**"Assemble landing-page demo assets"** cell in `kaggle_runner.ipynb` and unzip the result into
+`web/assets/demo/`, then commit.
 
 ---
 
@@ -150,11 +186,15 @@ The `both` method (VAE + CLIP combined) adds another layer on top of strength. I
 
 ## 9. Roadmap
 
-- [ ] **SDXL support** — Port the VAE attack to SD XL's larger VAE and test against SDXL img2img
-- [ ] **Gemini / GPT-4V robustness** — Evaluate whether protection confuses vision-language models that accept images as input
-- [ ] **Robustness improvements** — Ensemble attack across multiple model versions to harden against model-specific bypasses
+**Current scope is deliberately limited to small open-source SD 1.5-class models.** These are
+research directions, **not** shipped or promised capabilities — several (large/commercial models)
+may not be achievable with this class of attack at all:
+
+- [ ] **Ensemble across small open models** — Attack SD 1.5 + SD 2.1 VAEs jointly so protection transfers across more small open-source editors
 - [ ] **Higher resolution** — Attack in latent tiles to support images larger than 512 × 512 without downscaling
-- [ ] **Faster inference** — Investigate momentum PGD and adaptive step sizes to cut step count without losing effectiveness
+- [ ] **Faster inference** — Momentum PGD / adaptive step sizes to cut step count without losing effectiveness
+- [ ] **Robustness study** — Measure how easily adversarial *purification* strips the protection (expected to be a hard limit)
+- [ ] _(Unlikely / research-only)_ **SDXL, FLUX, commercial APIs, vision-LLMs** — This attack class is known to transfer poorly here; listed for honesty, not as a plan
 
 ---
 
